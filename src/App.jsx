@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 import Settings from './components/Settings'
+import UserAccordionList from './components/UserAccordionList'
 
 function App() {
     const [password, setPassword] = useState('');
@@ -105,22 +106,41 @@ function App() {
 
     // 2. 인증 완료 후 메인 화면
     return (
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
+        <div>
             {/* 상단 헤더 영역 */}
             <header style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: '1.5rem'
+                marginBottom: '0.6rem',
+                marginTop: '0.6rem'
             }}>
                 <h1 className="diary-title-main" style={{ margin: 0 }}>상담 관리</h1>
-                <button className="btn-secondary bg_col" onClick={handleLogout}>
+                <button className="btn-secondary" onClick={handleLogout}>
                     로그아웃
                 </button>
             </header>
 
+            <nav className="menu-tabs" aria-label="메인 메뉴">
+                <button
+                    type="button"
+                    className={`menu-tab ${activeTab === 'setting' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('setting')}
+                >
+                    카드 목록
+                </button>
+                <button
+                    type="button"
+                    className={`menu-tab ${activeTab === 'accordion' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('accordion')}
+                >
+                    리스트 목록
+                </button>
+            </nav>
+
             <main>
                 {activeTab === 'setting' && <Settings />}
+                {activeTab === 'accordion' && <UserAccordionList />}
             </main>
         </div>
     );

@@ -144,13 +144,8 @@ function Settings() {
             <UserSearchSection
                 filters={userFilters}
                 onFilterChange={handleUserFilterChange}
+                onOpenRegister={() => setIsRegisterOpen(true)}
             />
-
-            <div className="button-wrapper">
-                <button className="btn-set" onClick={() => setIsRegisterOpen(true)}>
-                    DB 등록
-                </button>
-            </div>
 
             {/* 하단 메인 레이아웃 */}
             <div className="layout-grid">
@@ -191,7 +186,7 @@ function Settings() {
 /*                               서브 컴포넌트들                               */
 /* -------------------------------------------------------------------------- */
 
-function UserSearchSection({ filters, onFilterChange }) {
+function UserSearchSection({ filters, onFilterChange, onOpenRegister }) {
     return (
         <div className="diary-card search-box-top">
             <div className="search-grid-top">
@@ -234,6 +229,11 @@ function UserSearchSection({ filters, onFilterChange }) {
                             </option>
                         ))}
                     </select>
+                </div>
+                <div className="button-wrapper search-register-action">
+                    <button type="button" className="btn-set" onClick={onOpenRegister}>
+                        DB 등록
+                    </button>
                 </div>
             </div>
         </div>

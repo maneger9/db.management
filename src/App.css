@@ -57,9 +57,6 @@
    2. 기본 스타일 초기화 (Reset)
    ========================================== */
 #root {
-    max-width: 100%;
-    margin: 0 auto;
-    padding: 0;
     text-align: left;
 }
 
@@ -81,7 +78,7 @@ body {
     font-size: var(--font-lg);
     font-weight: var(--weight-bold);
     color: var(--color-primary);
-    margin-bottom: 0.5rem;
+    align-items: flex-end;
 }
 
 .diary-title-sub {
@@ -121,10 +118,10 @@ body {
 }
 
 .btn-secondary {
-    background-color: var(--color-secondary);
+    background-color: var(--color-primary);
     font-size: var(--font-base);
     font-weight: var(--weight-medium);
-    padding: 0.6rem 1.2rem;
+    padding: 0.6rem 0.6rem;
     border: none;
     border-radius: 8px;
     cursor: pointer;
@@ -140,7 +137,7 @@ body {
     background-color: var(--color-primary);
     font-size: var(--font-sm);
     font-weight: var(--weight-medium);
-    padding: 0.5rem 0.5rem;
+    /*padding: 0.5rem 0.5rem;*/
     margin-bottom: 0.5rem;
     border: none;
     border-radius: 8px;
@@ -191,9 +188,10 @@ body {
 
 .form-group label {
     display: block;
-    font-size: 11px;
     color: var(--color-text-sub);
     margin-bottom: 0.3rem;
+    font-size: var(--font-xs, 12px);
+    font-weight: var(--weight-bold);
 }
 
 /* 입력 필드 및 셀렉트 공통 클래스 */
@@ -358,12 +356,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-}
-
-.form-group label {
-    font-size: var(--font-xs, 12px);
-    font-weight: var(--weight-bold);
-    color: var(--color-text-sub);
+    margin: 0.5rem;
 }
 
 .form-input, .form-select {
@@ -418,4 +411,146 @@ body {
 
 .btn-submit:hover {
     opacity: 0.9;
+}
+
+/* 메인 메뉴 탭 */
+.menu-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.menu-tab {
+    background-color: #FFFFFF;
+    color: var(--color-text-main);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 0.45rem 0.9rem;
+    font-size: var(--font-sm);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+}
+
+.menu-tab.active {
+    background-color: var(--color-primary);
+    color: #FFFFFF;
+    border-color: var(--color-primary);
+}
+
+.search-register-action {
+    align-self: end;
+    margin-bottom: 0.5rem;
+}
+
+/* 아코디언 행 목록 */
+.accordion-list-card {
+    padding: 0;
+    overflow: hidden;
+}
+
+.accordion-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.accordion-row {
+    border-bottom: 2px solid #10B981;
+    background-color: #FFFFFF;
+}
+
+.accordion-row:first-child {
+    border-top: 2px solid #10B981;
+}
+
+.accordion-row.open {
+    background-color: #F8FAFC;
+}
+
+.accordion-row-header {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 1.4fr) minmax(3.5rem, 0.8fr) minmax(3.5rem, 0.8fr) auto 1.25rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    cursor: pointer;
+}
+
+.accordion-row.open .accordion-row-header {
+    background-color: #EEF2FF;
+}
+
+.accordion-name {
+    font-size: var(--font-base);
+    font-weight: var(--weight-bold);
+    color: var(--color-text-main);
+}
+
+.accordion-status {
+    font-size: var(--font-xs);
+    color: var(--color-text-sub);
+}
+
+.accordion-path {
+    font-size: var(--font-xs);
+    color: var(--color-primary);
+    font-weight: var(--weight-medium);
+}
+
+.accordion-phone {
+    font-size: var(--font-sm);
+    color: var(--color-primary);
+    text-decoration: underline;
+    justify-self: end;
+}
+
+.accordion-chevron {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-right: 2.5px solid #EF4444;
+    border-bottom: 2.5px solid #EF4444;
+    transform: rotate(-45deg);
+    justify-self: end;
+    transition: transform 0.2s ease;
+}
+
+.accordion-chevron.open {
+    transform: rotate(45deg);
+}
+
+.accordion-panel {
+    padding: 0.25rem 1rem 1rem;
+    background-color: #FFFFFF;
+}
+
+.accordion-diary-filters {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 0.75rem;
+    align-items: end;
+}
+
+@media (max-width: 720px) {
+    .accordion-row-header {
+        grid-template-columns: 1fr auto;
+    }
+
+    .accordion-status,
+    .accordion-path {
+        grid-column: 1;
+    }
+
+    .accordion-phone {
+        grid-column: 1;
+        justify-self: start;
+    }
+
+    .accordion-chevron {
+        grid-column: 2;
+        grid-row: 1 / span 4;
+        align-self: center;
+    }
+
+    .accordion-diary-filters {
+        grid-template-columns: 1fr;
+    }
 }
