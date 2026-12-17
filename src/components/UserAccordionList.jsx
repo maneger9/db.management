@@ -1,7 +1,22 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import RegisterUser from './RegisterUser';
 import AddDiaryModal from './AddDiaryModal';
+import EditUserModal from './EditUserModal';
+import EditDiaryModal from './EditDiaryModal';
 import { PATH_OPTIONS, STATUS_OPTIONS } from '../constants/options.js';
+
+const stopRowToggle = (event) => {
+    event.stopPropagation();
+};
+
+async function readErrorMessage(response, fallback) {
+    try {
+        const data = await response.json();
+        return data.message || data.error || fallback;
+    } catch {
+        return fallback;
+    }
+}
 
 const INITIAL_USER_FILTERS = {
     name: '',
@@ -33,6 +48,11 @@ function UserAccordionList() {
 
     const [isRegisterOpen, setIsRegisterOpen] = useState(false);
     const [isDiaryModalOpen, setIsDiaryModalOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState(null);
+    const [editingDiary, setEditingDiary] = useState(null);
+    const [deletingUserSeq, setDeletingUserSeq] = useState(null);
+    const [deletingDiarySeq, setDeletingDiarySeq] = useState(null);
+    const deleteLockRef = useRef(false);
 
     const handleUserFilterChange = useCallback((field, value) => {
         setUserFilters((prev) => ({ ...prev, [field]: value }));
@@ -131,6 +151,82 @@ function UserAccordionList() {
         }
     };
 
+    const handleUserEditSuccess = async () => {
+        setEditingUser(null);
+        const controller = new AbortController();
+        await fetchUserData(controller.signal);
+    };
+
+    const handleDiaryEditSuccess = async () => {
+        setEditingDiary(null);
+        if (expandedUser?.seq) {
+            const controller = new AbortController();
+            await fetchDiaryList(Number(expandedUser.seq), controller.signal);
+        }
+    };
+
+    const handleDeleteUser = async (user) => {
+        if (deleteLockRef.current || deletingUserSeq !== null) return;
+
+        const confirmed = window.confirm(
+            `${user.name} 사용자를 삭제하시겠습니까?\n이 사용자와 연결된 상담 내역도 함께 삭제되며, 목록에서 더 이상 보이지 않습니다.`
+        );
+        if (!confirmed) return;
+
+        deleteLockRef.current = true;
+        setDeletingUserSeq(user.seq);
+        try {
+            const response = await fetch('/api/deleteUser', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seq: user.seq }),
+            });
+            if (!response.ok) {
+                throw new Error(await readErrorMessage(response, '사용자 삭제에 실패했습니다.'));
+            }
+
+            setExpandedUser(null);
+            setDiaries([]);
+            const controller = new AbortController();
+            await fetchUserData(controller.signal);
+        } catch (error) {
+            console.error('사용자를 삭제하는 중 오류가 발생했습니다:', error);
+            alert(error.message || '사용자 삭제에 실패했습니다.');
+        } finally {
+            deleteLockRef.current = false;
+            setDeletingUserSeq(null);
+        }
+    };
+
+    const handleDeleteDiary = async (diary) => {
+        if (deleteLockRef.current || deletingDiarySeq !== null || !expandedUser?.seq) return;
+
+        const confirmed = window.confirm('이 상담 내역을 삭제하시겠습니까?\n삭제한 내역은 목록에서 제외됩니다.');
+        if (!confirmed) return;
+
+        deleteLockRef.current = true;
+        setDeletingDiarySeq(diary.seq);
+        try {
+            const response = await fetch('/api/deleteNotice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seq: diary.seq }),
+            });
+            if (!response.ok) {
+                throw new Error(await readErrorMessage(response, '상담 내역 삭제에 실패했습니다.'));
+            }
+
+            const controller = new AbortController();
+            await fetchDiaryList(Number(expandedUser.seq), controller.signal);
+        } catch (error) {
+            console.error('상담 내역을 삭제하는 중 오류가 발생했습니다:', error);
+            alert(error.message || '상담 내역 삭제에 실패했습니다.');
+        } finally {
+            deleteLockRef.current = false;
+            setDeletingDiarySeq(null);
+        }
+    };
+
     if (isRegisterOpen) {
         return (
             <RegisterUser
@@ -158,6 +254,12 @@ function UserAccordionList() {
                 diaryFilters={diaryFilters}
                 onDiaryFilterChange={handleDiaryFilterChange}
                 onOpenDiaryModal={() => setIsDiaryModalOpen(true)}
+                onEditUser={setEditingUser}
+                onDeleteUser={handleDeleteUser}
+                onEditDiary={setEditingDiary}
+                onDeleteDiary={handleDeleteDiary}
+                deletingUserSeq={deletingUserSeq}
+                deletingDiarySeq={deletingDiarySeq}
             />
 
             {isDiaryModalOpen && expandedUser && (
@@ -166,6 +268,23 @@ function UserAccordionList() {
                     userName={expandedUser.name}
                     onClose={() => setIsDiaryModalOpen(false)}
                     onSuccess={handleDiaryAddSuccess}
+                />
+            )}
+
+            {editingUser && (
+                <EditUserModal
+                    user={editingUser}
+                    onClose={() => setEditingUser(null)}
+                    onSuccess={handleUserEditSuccess}
+                />
+            )}
+
+            {editingDiary && expandedUser && (
+                <EditDiaryModal
+                    diary={editingDiary}
+                    userName={expandedUser.name}
+                    onClose={() => setEditingDiary(null)}
+                    onSuccess={handleDiaryEditSuccess}
                 />
             )}
         </div>
@@ -237,6 +356,12 @@ function AccordionUserList({
     diaryFilters,
     onDiaryFilterChange,
     onOpenDiaryModal,
+    onEditUser,
+    onDeleteUser,
+    onEditDiary,
+    onDeleteDiary,
+    deletingUserSeq,
+    deletingDiarySeq,
 }) {
     return (
         <div className="diary-card accordion-list-card">
@@ -271,11 +396,29 @@ function AccordionUserList({
                                     <a
                                         href={`tel:${user.phone}`}
                                         className="accordion-phone"
-                                        onClick={(e) => e.stopPropagation()}
-                                        onKeyDown={(e) => e.stopPropagation()}
+                                        onClick={stopRowToggle}
+                                        onKeyDown={stopRowToggle}
                                     >
                                         {user.phone}
                                     </a>
+                                    <div className="accordion-actions" onClick={stopRowToggle} onKeyDown={stopRowToggle}>
+                                        <button
+                                            type="button"
+                                            className="btn-set btn-inline"
+                                            disabled={deletingUserSeq !== null}
+                                            onClick={() => onEditUser(user)}
+                                        >
+                                            수정
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-set btn-inline btn-danger"
+                                            disabled={deletingUserSeq !== null}
+                                            onClick={() => onDeleteUser(user)}
+                                        >
+                                            {deletingUserSeq === user.seq ? '삭제 중...' : '삭제'}
+                                        </button>
+                                    </div>
                                     <span className={`accordion-chevron ${isOpen ? 'open' : ''}`} aria-hidden="true" />
                                 </div>
 
@@ -287,6 +430,9 @@ function AccordionUserList({
                                         filters={diaryFilters}
                                         onFilterChange={onDiaryFilterChange}
                                         onOpenDiaryModal={onOpenDiaryModal}
+                                        onEditDiary={onEditDiary}
+                                        onDeleteDiary={onDeleteDiary}
+                                        deletingDiarySeq={deletingDiarySeq}
                                     />
                                 )}
                             </section>
@@ -300,7 +446,17 @@ function AccordionUserList({
     );
 }
 
-function DiaryPanel({ user, diaries, diaryLoading, filters, onFilterChange, onOpenDiaryModal }) {
+function DiaryPanel({
+    user,
+    diaries,
+    diaryLoading,
+    filters,
+    onFilterChange,
+    onOpenDiaryModal,
+    onEditDiary,
+    onDeleteDiary,
+    deletingDiarySeq,
+}) {
     return (
         <div className="accordion-panel">
             <div className="diary-header-box">
@@ -368,17 +524,36 @@ function DiaryPanel({ user, diaries, diaryLoading, filters, onFilterChange, onOp
                 {diaryLoading ? (
                     <div className="empty-message">상담 내역을 불러오는 중...</div>
                 ) : diaries.length > 0 ? (
-                    diaries.map((diary, index) => (
-                        <div key={`${diary.date}-${index}`} className="diary-item-card">
-                            <div
-                                style={{
-                                    fontSize: 'var(--font-xs)',
-                                    color: 'var(--color-text-sub)',
-                                    marginBottom: '0.3rem',
-                                    fontWeight: 'var(--weight-medium)',
-                                }}
-                            >
-                                📅 {diary.date}
+                    diaries.map((diary) => (
+                        <div key={diary.seq} className="diary-item-card">
+                            <div className="diary-item-top">
+                                <div
+                                    style={{
+                                        fontSize: 'var(--font-xs)',
+                                        color: 'var(--color-text-sub)',
+                                        fontWeight: 'var(--weight-medium)',
+                                    }}
+                                >
+                                    📅 {diary.date}
+                                </div>
+                                <div className="accordion-actions" onClick={stopRowToggle} onKeyDown={stopRowToggle}>
+                                    <button
+                                        type="button"
+                                        className="btn-set btn-inline"
+                                        disabled={deletingDiarySeq !== null}
+                                        onClick={() => onEditDiary(diary)}
+                                    >
+                                        수정
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-set btn-inline btn-danger"
+                                        disabled={deletingDiarySeq !== null}
+                                        onClick={() => onDeleteDiary(diary)}
+                                    >
+                                        {deletingDiarySeq === diary.seq ? '삭제 중...' : '삭제'}
+                                    </button>
+                                </div>
                             </div>
                             <div style={{ fontSize: 'var(--font-base)', color: 'var(--color-text-main)' }}>
                                 {diary.content}

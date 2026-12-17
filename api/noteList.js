@@ -39,6 +39,7 @@ export default async function handler(req, res) {
 
         // 프론트엔드가 기존에 사용하던 구조(diaries 이름)로 매핑해서 전달
         const formattedResult = userNotes.map(note => ({
+            seq: note.seq,
             date: note.tell_date,
             content: note.content
         }));

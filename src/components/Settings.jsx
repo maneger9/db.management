@@ -1,7 +1,22 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import RegisterUser from './RegisterUser';
 import AddDiaryModal from './AddDiaryModal';
+import EditUserModal from './EditUserModal';
+import EditDiaryModal from './EditDiaryModal';
 import { PATH_OPTIONS, STATUS_OPTIONS } from '../constants/options.js';
+
+const stopRowToggle = (event) => {
+    event.stopPropagation();
+};
+
+async function readErrorMessage(response, fallback) {
+    try {
+        const data = await response.json();
+        return data.message || data.error || fallback;
+    } catch {
+        return fallback;
+    }
+}
 
 // 1. 검색 필터 분리 (인물 검색용 / 상담 내역 검색용)
 const INITIAL_USER_FILTERS = {
@@ -35,6 +50,11 @@ function Settings() {
 
     const [isRegisterOpen, setIsRegisterOpen] = useState(false);
     const [isDiaryModalOpen, setIsDiaryModalOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState(null);
+    const [editingDiary, setEditingDiary] = useState(null);
+    const [deletingUserSeq, setDeletingUserSeq] = useState(null);
+    const [deletingDiarySeq, setDeletingDiarySeq] = useState(null);
+    const deleteLockRef = useRef(false);
 
     // 인물 검색 필터 변경 핸들러
     const handleUserFilterChange = useCallback((field, value) => {
@@ -129,6 +149,84 @@ function Settings() {
         }
     };
 
+    const handleUserEditSuccess = async () => {
+        setEditingUser(null);
+        const controller = new AbortController();
+        await fetchUserData(controller.signal);
+    };
+
+    const handleDiaryEditSuccess = async () => {
+        setEditingDiary(null);
+        if (selectedUser?.seq) {
+            const controller = new AbortController();
+            await fetchDiaryList(selectedUser.seq, controller.signal);
+        }
+    };
+
+    const handleDeleteUser = async (user) => {
+        if (deleteLockRef.current || deletingUserSeq !== null) return;
+
+        const confirmed = window.confirm(
+            `${user.name} 사용자를 삭제하시겠습니까?\n이 사용자와 연결된 상담 내역도 함께 삭제되며, 목록에서 더 이상 보이지 않습니다.`
+        );
+        if (!confirmed) return;
+
+        deleteLockRef.current = true;
+        setDeletingUserSeq(user.seq);
+        try {
+            const response = await fetch('/api/deleteUser', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seq: user.seq }),
+            });
+            if (!response.ok) {
+                throw new Error(await readErrorMessage(response, '사용자 삭제에 실패했습니다.'));
+            }
+
+            if (selectedUser?.seq === user.seq) {
+                setSelectedUser(null);
+                setDiaries([]);
+            }
+            const controller = new AbortController();
+            await fetchUserData(controller.signal);
+        } catch (error) {
+            console.error('사용자를 삭제하는 중 오류가 발생했습니다:', error);
+            alert(error.message || '사용자 삭제에 실패했습니다.');
+        } finally {
+            deleteLockRef.current = false;
+            setDeletingUserSeq(null);
+        }
+    };
+
+    const handleDeleteDiary = async (diary) => {
+        if (deleteLockRef.current || deletingDiarySeq !== null || !selectedUser?.seq) return;
+
+        const confirmed = window.confirm('이 상담 내역을 삭제하시겠습니까?\n삭제한 내역은 목록에서 제외됩니다.');
+        if (!confirmed) return;
+
+        deleteLockRef.current = true;
+        setDeletingDiarySeq(diary.seq);
+        try {
+            const response = await fetch('/api/deleteNotice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seq: diary.seq }),
+            });
+            if (!response.ok) {
+                throw new Error(await readErrorMessage(response, '상담 내역 삭제에 실패했습니다.'));
+            }
+
+            const controller = new AbortController();
+            await fetchDiaryList(selectedUser.seq, controller.signal);
+        } catch (error) {
+            console.error('상담 내역을 삭제하는 중 오류가 발생했습니다:', error);
+            alert(error.message || '상담 내역 삭제에 실패했습니다.');
+        } finally {
+            deleteLockRef.current = false;
+            setDeletingDiarySeq(null);
+        }
+    };
+
     if (isRegisterOpen) {
         return (
             <RegisterUser
@@ -153,10 +251,13 @@ function Settings() {
                     users={users}
                     loading={loading}
                     selectedUserSeq={selectedUser?.seq}
+                    deletingUserSeq={deletingUserSeq}
                     onSelectUser={(user) => {
                         setSelectedUser(user);
                         setDiaryFilters(INITIAL_DIARY_FILTERS); // 유저 변경 시 상세 검색 초기화
                     }}
+                    onEditUser={setEditingUser}
+                    onDeleteUser={handleDeleteUser}
                 />
 
                 <DiaryDetailSection
@@ -166,6 +267,12 @@ function Settings() {
                     filters={diaryFilters}
                     onFilterChange={handleDiaryFilterChange}
                     onOpenDiaryModal={() => setIsDiaryModalOpen(true)}
+                    onEditUser={setEditingUser}
+                    onDeleteUser={handleDeleteUser}
+                    onEditDiary={setEditingDiary}
+                    onDeleteDiary={handleDeleteDiary}
+                    deletingUserSeq={deletingUserSeq}
+                    deletingDiarySeq={deletingDiarySeq}
                 />
             </div>
 
@@ -176,6 +283,23 @@ function Settings() {
                     userName={selectedUser.name}
                     onClose={() => setIsDiaryModalOpen(false)}
                     onSuccess={handleDiaryAddSuccess}
+                />
+            )}
+
+            {editingUser && (
+                <EditUserModal
+                    user={editingUser}
+                    onClose={() => setEditingUser(null)}
+                    onSuccess={handleUserEditSuccess}
+                />
+            )}
+
+            {editingDiary && selectedUser && (
+                <EditDiaryModal
+                    diary={editingDiary}
+                    userName={selectedUser.name}
+                    onClose={() => setEditingDiary(null)}
+                    onSuccess={handleDiaryEditSuccess}
                 />
             )}
         </div>
@@ -240,7 +364,7 @@ function UserSearchSection({ filters, onFilterChange, onOpenRegister }) {
     );
 }
 
-function UserListSection({ users, loading, selectedUserSeq, onSelectUser }) {
+function UserListSection({ users, loading, selectedUserSeq, deletingUserSeq, onSelectUser, onEditUser, onDeleteUser }) {
     return (
         <div className="diary-card user-list-container">
             <h3 className="user-list-title">목록 ({users.length}건)</h3>
@@ -252,26 +376,48 @@ function UserListSection({ users, loading, selectedUserSeq, onSelectUser }) {
                     users.map((user) => {
                         const isSelected = selectedUserSeq === user.seq;
                         return (
-                            <li key={user.seq} style={{ marginBottom: '0.5rem' }}>
+                            <li key={user.seq} className="user-list-item">
                                 <button
+                                    type="button"
                                     onClick={() => onSelectUser(user)}
                                     className={`user-item-btn ${isSelected ? 'selected' : ''}`}
                                 >
                                     <div className="user-item-row">
                                         <span style={{ fontSize: 'var(--font-base)' }}>{user.name}</span>
-                                        {/* 상태 값에 상수의 label 매핑 */}
                                         <span style={{ fontSize: 'var(--font-xs)', color: 'var(--color-text-sub)' }}>
                                             {getOptionLabel(STATUS_OPTIONS, user.status)}
                                         </span>
-                                        {/* 유입 경로 값에 상수의 label 매핑 */}
                                         <span style={{ fontSize: 'var(--font-xs)', color: 'var(--color-primary)' }}>
                                             {getOptionLabel(PATH_OPTIONS, user.path)}
                                         </span>
                                     </div>
-                                    <a href={`tel:${user.phone}`} className="user-item-phone" onClick={(e) => e.stopPropagation()}>
+                                    <a
+                                        href={`tel:${user.phone}`}
+                                        className="user-item-phone"
+                                        onClick={stopRowToggle}
+                                        onKeyDown={stopRowToggle}
+                                    >
                                         {user.phone}
                                     </a>
                                 </button>
+                                <div className="user-item-actions" onClick={stopRowToggle} onKeyDown={stopRowToggle}>
+                                    <button
+                                        type="button"
+                                        className="btn-set btn-inline"
+                                        disabled={deletingUserSeq !== null}
+                                        onClick={() => onEditUser(user)}
+                                    >
+                                        수정
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-set btn-inline btn-danger"
+                                        disabled={deletingUserSeq !== null}
+                                        onClick={() => onDeleteUser(user)}
+                                    >
+                                        {deletingUserSeq === user.seq ? '삭제 중...' : '삭제'}
+                                    </button>
+                                </div>
                             </li>
                         );
                     })
@@ -283,7 +429,20 @@ function UserListSection({ users, loading, selectedUserSeq, onSelectUser }) {
     );
 }
 
-function DiaryDetailSection({ user, diaries, diaryLoading, filters, onFilterChange, onOpenDiaryModal }) {
+function DiaryDetailSection({
+    user,
+    diaries,
+    diaryLoading,
+    filters,
+    onFilterChange,
+    onOpenDiaryModal,
+    onEditUser,
+    onDeleteUser,
+    onEditDiary,
+    onDeleteDiary,
+    deletingUserSeq,
+    deletingDiarySeq,
+}) {
     return (
         <div className="diary-card diary-right-container">
             <div className="diary-header-box">
@@ -297,9 +456,26 @@ function DiaryDetailSection({ user, diaries, diaryLoading, filters, onFilterChan
                 </h3>
             </div>
 
-            <div className="button-wrapper">
+            <div className="button-wrapper" style={{ gap: '0.35rem' }}>
                 <button
-                    className="btn-set"
+                    type="button"
+                    className="btn-set btn-inline"
+                    onClick={() => user && onEditUser(user)}
+                    disabled={!user || deletingUserSeq !== null}
+                >
+                    수정
+                </button>
+                <button
+                    type="button"
+                    className="btn-set btn-inline btn-danger"
+                    onClick={() => user && onDeleteUser(user)}
+                    disabled={!user || deletingUserSeq !== null}
+                >
+                    {user && deletingUserSeq === user.seq ? '삭제 중...' : '삭제'}
+                </button>
+                <button
+                    type="button"
+                    className="btn-set btn-inline"
                     onClick={onOpenDiaryModal}
                     disabled={!user}
                 >
@@ -358,16 +534,35 @@ function DiaryDetailSection({ user, diaries, diaryLoading, filters, onFilterChan
                     <div className="empty-message">상담 내역을 불러오는 중...</div>
                 ) : diaries.length > 0 ? (
                     diaries.map((diary) => (
-                        <div key={diary.seq ?? diary.id} className="diary-item-card">
-                            <div
-                                style={{
-                                    fontSize: 'var(--font-xs)',
-                                    color: 'var(--color-text-sub)',
-                                    marginBottom: '0.3rem',
-                                    fontWeight: 'var(--weight-medium)',
-                                }}
-                            >
-                                📅 {diary.date}
+                        <div key={diary.seq} className="diary-item-card">
+                            <div className="diary-item-top">
+                                <div
+                                    style={{
+                                        fontSize: 'var(--font-xs)',
+                                        color: 'var(--color-text-sub)',
+                                        fontWeight: 'var(--weight-medium)',
+                                    }}
+                                >
+                                    📅 {diary.date}
+                                </div>
+                                <div className="accordion-actions">
+                                    <button
+                                        type="button"
+                                        className="btn-set btn-inline"
+                                        disabled={deletingDiarySeq !== null}
+                                        onClick={() => onEditDiary(diary)}
+                                    >
+                                        수정
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn-set btn-inline btn-danger"
+                                        disabled={deletingDiarySeq !== null}
+                                        onClick={() => onDeleteDiary(diary)}
+                                    >
+                                        {deletingDiarySeq === diary.seq ? '삭제 중...' : '삭제'}
+                                    </button>
+                                </div>
                             </div>
                             <div style={{ fontSize: 'var(--font-base)', color: 'var(--color-text-main)' }}>
                                 {diary.content}

@@ -130,6 +130,7 @@ body {
 .button-wrapper {
     display: flex;
     justify-content: flex-end; /* 오른쪽 정렬 */
+    gap: 0.35rem;
 }
 
 /* 기존 버튼 스타일에서 flex 관련 속성은 제거합니다 */
@@ -270,6 +271,20 @@ body {
     font-size: var(--font-xs);
     color: var(--color-text-sub);
     margin-top: 0.2rem;
+}
+
+.user-list-item {
+    display: flex;
+    gap: 0.4rem;
+    align-items: stretch;
+    margin-bottom: 0.5rem;
+}
+
+.user-item-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
 }
 
 /* 우측 기록 영역 */
@@ -468,7 +483,7 @@ body {
 
 .accordion-row-header {
     display: grid;
-    grid-template-columns: minmax(5.5rem, 1.4fr) minmax(3.5rem, 0.8fr) minmax(3.5rem, 0.8fr) auto 1.25rem;
+    grid-template-columns: minmax(5.5rem, 1.4fr) minmax(3.5rem, 0.8fr) minmax(3.5rem, 0.8fr) auto auto 1.25rem;
     align-items: center;
     gap: 0.75rem;
     padding: 0.9rem 1rem;
@@ -501,6 +516,36 @@ body {
     color: var(--color-primary);
     text-decoration: underline;
     justify-self: end;
+}
+
+.accordion-actions {
+    display: flex;
+    gap: 0.35rem;
+    justify-self: end;
+}
+
+.btn-inline {
+    margin-bottom: 0;
+    padding: 0.28rem 0.55rem;
+    font-size: var(--font-xs);
+}
+
+.btn-inline:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-danger {
+    background-color: #EF4444;
+    color: #FFFFFF;
+}
+
+.diary-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.3rem;
 }
 
 .accordion-chevron {
@@ -544,9 +589,14 @@ body {
         justify-self: start;
     }
 
+    .accordion-actions {
+        grid-column: 1;
+        justify-self: start;
+    }
+
     .accordion-chevron {
         grid-column: 2;
-        grid-row: 1 / span 4;
+        grid-row: 1 / span 5;
         align-self: center;
     }
 

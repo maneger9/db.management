@@ -17,7 +17,7 @@ export default async function handler(req, res) {
         const { name, path, status } = req.query;
 
         // 1. user_db 검색 조건 설정
-        const userWhere = {};
+        const userWhere = { del_yn: 'N' };
         if (name) {
             userWhere.name = { contains: name, mode: 'insensitive' }; // 대소문자 무시 검색
         }
@@ -39,7 +39,9 @@ export default async function handler(req, res) {
             name: user.name,
             path: user.into_path,
             status: user.step,
-            phone: decryptECB(user.phone)
+            phone: decryptECB(user.phone),
+            intoDate: user.into_date ?? '',
+            carModel: user.notice_car ?? '',
         }));
 
         return res.status(200).json(formattedResult);
